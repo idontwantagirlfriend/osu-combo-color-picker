@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pick osu combo colors</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Inline SVG filter definitions for accurate per-channel sRGB multiplicative tinting -->
+  <svg id="tint-filters-svg" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;">
+    <defs id="tint-filter-defs"></defs>
+  </svg>
+
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">osu!</div>
+      <h1>Pick osu combo colors</h1>
+    </div>
+    <div class="header-status" id="skin-status-bar" aria-live="polite">
+      <label class="asset-pill" id="status-hitcircle" title="Click to change hitcircle.png">
+        <input type="file" id="file-hitcircle" accept="image/png,image/*" hidden />
+        <span id="status-hitcircle-text">hitcircle.png</span>
+      </label>
+      <label class="asset-pill" id="status-hitcircleoverlay" title="Click to change hitcircleoverlay.png">
+        <input type="file" id="file-hitcircleoverlay" accept="image/png,image/*" hidden />
+        <span id="status-hitcircleoverlay-text">hitcircleoverlay.png</span>
+      </label>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <!-- Left Column: Color Picker & Config Editor -->
+    <aside class="controls-column">
+      <!-- Color Picker Card -->
+      <section class="card" aria-labelledby="picker-heading">
+        <div class="card-header">
+          <h2 id="picker-heading">Color Picker</h2>
+          <div class="system-toggle" role="tablist" aria-label="Color System">
+            <button type="button" role="tab" id="tab-rgb" class="sys-btn active" data-system="rgb" aria-selected="true">RGB</button>
+            <button type="button" role="tab" id="tab-hsb" class="sys-btn" data-system="hsb" aria-selected="false">HSB</button>
+            <button type="button" role="tab" id="tab-both" class="sys-btn" data-system="both" aria-selected="false">Both</button>
+          </div>
+        </div>
+
+        <!-- Combo Selector Strip (minimal color dots) -->
+        <div class="combo-selector-bar">
+          <div class="combo-tabs" id="combo-tabs" role="tablist" aria-label="Combo Slots"></div>
+          <div class="combo-slot-actions">
+            <button type="button" id="btn-add-combo" class="icon-btn" title="Add Combo Color (max 8)" aria-label="Add Combo">+</button>
+            <button type="button" id="btn-remove-combo" class="icon-btn danger" title="Remove Active Combo Color (min 1)" aria-label="Remove Combo">−</button>
+          </div>
+        </div>
+
+        <!-- 2D Saturation/Brightness Palette + Hue Slider -->
+        <div class="palette-picker">
+          <div class="sv-box-wrap" id="sv-box-wrap">
+            <canvas id="sv-canvas" width="280" height="160" aria-label="Saturation and Brightness color field"></canvas>
+            <div class="sv-cursor" id="sv-cursor"></div>
+          </div>
+          <div class="hue-slider-row">
+            <div class="color-preview-swatch" id="active-color-swatch" title="Current combo color"></div>
+            <div class="hue-track-wrap" id="hue-track-wrap">
+              <input type="range" id="hue-strip" min="0" max="360" step="1" value="0" aria-label="Hue angle" />
+            </div>
+            <input type="text" id="hex-input" class="hex-input" maxlength="7" value="#FFFA53" aria-label="Hex color code" />
+          </div>
+        </div>
+
+        <!-- Preset Color Palette Swatches -->
+        <div class="preset-swatches" id="preset-swatches"></div>
+
+        <!-- RGB Sliders Panel -->
+        <div class="channel-group" id="panel-rgb">
+          <div class="channel-row">
+            <label for="num-r" class="channel-label r">R</label>
+            <input type="range" id="slider-r" class="channel-slider" min="0" max="255" step="1" />
+            <input type="number" id="num-r" class="channel-num" min="0" max="255" step="1" />
+            <div class="offset-knob r" id="knob-r" data-channel="r" data-min="-255" data-max="255" role="slider" tabindex="0" aria-label="Global R Offset" aria-valuemin="-255" aria-valuemax="255" aria-valuenow="0"></div>
+          </div>
+          <div class="channel-row">
+            <label for="num-g" class="channel-label g">G</label>
+            <input type="range" id="slider-g" class="channel-slider" min="0" max="255" step="1" />
+            <input type="number" id="num-g" class="channel-num" min="0" max="255" step="1" />
+            <div class="offset-knob g" id="knob-g" data-channel="g" data-min="-255" data-max="255" role="slider" tabindex="0" aria-label="Global G Offset" aria-valuemin="-255" aria-valuemax="255" aria-valuenow="0"></div>
+          </div>
+          <div class="channel-row">
+            <label for="num-b" class="channel-label b">B</label>
+            <input type="range" id="slider-b" class="channel-slider" min="0" max="255" step="1" />
+            <input type="number" id="num-b" class="channel-num" min="0" max="255" step="1" />
+            <div class="offset-knob b" id="knob-b" data-channel="b" data-min="-255" data-max="255" role="slider" tabindex="0" aria-label="Global B Offset" aria-valuemin="-255" aria-valuemax="255" aria-valuenow="0"></div>
+          </div>
+        </div>
+
+        <!-- HSB Sliders Panel -->
+        <div class="channel-group hidden" id="panel-hsb">
+          <div class="channel-row">
+            <label for="num-h" class="channel-label h">H</label>
+            <input type="range" id="slider-h" class="channel-slider hue-bg" min="0" max="360" step="1" />
+            <div class="num-unit-wrap">
+              <input type="number" id="num-h" class="channel-num" min="0" max="360" step="1" />
+              <span class="unit">°</span>
+            </div>
+            <div class="offset-knob h" id="knob-h" data-channel="h" data-min="-180" data-max="180" role="slider" tabindex="0" aria-label="Global H Offset" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"></div>
+          </div>
+          <div class="channel-row">
+            <label for="num-s" class="channel-label s">S</label>
+            <input type="range" id="slider-s" class="channel-slider" min="0" max="100" step="1" />
+            <div class="num-unit-wrap">
+              <input type="number" id="num-s" class="channel-num" min="0" max="100" step="1" />
+              <span class="unit">%</span>
+            </div>
+            <div class="offset-knob s" id="knob-s" data-channel="s" data-min="-100" data-max="100" role="slider" tabindex="0" aria-label="Global S Offset" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+          <div class="channel-row">
+            <label for="num-v" class="channel-label v">B</label>
+            <input type="range" id="slider-v" class="channel-slider" min="0" max="100" step="1" />
+            <div class="num-unit-wrap">
+              <input type="number" id="num-v" class="channel-num" min="0" max="100" step="1" />
+              <span class="unit">%</span>
+            </div>
+            <div class="offset-knob v" id="knob-v" data-channel="v" data-min="-100" data-max="100" role="slider" tabindex="0" aria-label="Global B Offset" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+        </div>
+
+        <!-- One-liner shortcut helper -->
+        <div class="picker-shortcut-hint" aria-label="Knob shortcuts">
+          <span class="hint-knob-icon" aria-hidden="true"></span>
+          <span class="shortcut-item">
+            <kbd class="keycap">Alt</kbd><kbd class="keycap keycap-mouse" aria-label="Left Click"><svg viewBox="0 0 12 16" width="10" height="12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="13" rx="4.5"/><line x1="6" y1="1.5" x2="6" y2="7"/><line x1="1.5" y1="7" x2="10.5" y2="7"/><path d="M6 1.5H5.5A4 4 0 0 0 1.5 5.5V7H6V1.5Z" fill="currentColor" stroke="none"/></svg></kbd>
+            <span class="shortcut-effect">reset</span>
+          </span>
+          <span class="shortcut-item">
+            <kbd class="keycap">Ctrl</kbd><kbd class="keycap keycap-mouse" aria-label="Left Click"><svg viewBox="0 0 12 16" width="10" height="12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="13" rx="4.5"/><line x1="6" y1="1.5" x2="6" y2="7"/><line x1="1.5" y1="7" x2="10.5" y2="7"/><path d="M6 1.5H5.5A4 4 0 0 0 1.5 5.5V7H6V1.5Z" fill="currentColor" stroke="none"/></svg></kbd>
+            <span class="shortcut-effect">apply</span>
+          </span>
+          <span class="shortcut-item">
+            <kbd class="keycap">Shift</kbd><kbd class="keycap keycap-mouse" aria-label="Left Drag"><svg viewBox="0 0 12 16" width="10" height="12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="13" rx="4.5"/><line x1="6" y1="1.5" x2="6" y2="7"/><line x1="1.5" y1="7" x2="10.5" y2="7"/><path d="M6 1.5H5.5A4 4 0 0 0 1.5 5.5V7H6V1.5Z" fill="currentColor" stroke="none"/></svg></kbd>
+            <span class="shortcut-effect">fine</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Pasted-in Config Card -->
+      <section class="card config-card" aria-label="skin.ini Combo Config">
+        <div class="config-box-wrap">
+          <button type="button" id="btn-copy-config" class="clipboard-btn" title="Copy to clipboard" aria-label="Copy config to clipboard">
+            <svg class="icon-clipboard" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+          <div id="config-mirror" class="config-mirror" aria-hidden="true"></div>
+          <textarea
+            id="config-textarea"
+            class="config-textarea"
+            rows="7"
+            spellcheck="false"
+            aria-label="osu! skin.ini combo config lines"
+          >// round #1 (reddish)
+Combo1: 255,250,83
+Combo2: 176,255,108
+Combo3: 37,185,239
+Combo4: 255,155,155</textarea>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Column: Hitcircle Visualizer -->
+    <section class="visualizer-column card" aria-labelledby="visualizer-heading">
+      <div class="visualizer-header">
+        <h2 id="visualizer-heading">Playfield</h2>
+        <div class="visualizer-controls">
+          <label class="vis-control">
+            <span>Size</span>
+            <input type="range" id="ctrl-circle-size" min="64" max="148" value="108" />
+          </label>
+          <label class="vis-control">
+            <span>Spacing</span>
+            <input type="range" id="ctrl-circle-gap" min="-36" max="32" value="14" />
+          </label>
+          <label class="vis-control">
+            <span>BG</span>
+            <input type="range" id="ctrl-bg-luma" min="0" max="40" value="4" />
+          </label>
+          <label class="vis-control checkbox">
+            <input type="checkbox" id="ctrl-show-numbers" />
+            <span>1–4</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="playfield" id="playfield">
+        <div class="combo-rows" id="combo-rows"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
